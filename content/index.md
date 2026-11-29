@@ -17,5 +17,6 @@ This is a personal knowledge wiki built in the [Open Knowledge Format](https://c
   - [[computer-vision/principal-masked-autoencoder|PMAE — Principal Masked Autoencoder]]
 - [[ai-agents/open-knowledge-format|OKF — Open Knowledge Format]]
 - [[interviewing/effective-interview-techniques|Effective Interview Techniques]]
+- [[mlops/background-and-foundations|Background and Foundations for ML in Production]]
 
 See [[log|log]] for a chronological record of what was added and when.
