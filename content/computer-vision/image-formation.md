@@ -9,6 +9,11 @@ timestamp: 2026-08-16T00:00:00Z
 
 Part of [[first-principles|First Principles of Computer Vision]].
 
+## Contents
+
+- [Pinhole and Perspective Projection](#pinhole-and-perspective-projection)
+- [Image Formation using Lens](#image-formation-using-lens)
+
 ## Pinhole and Perspective Projection
 
 ![](images/image-formation/pinhole-perspective-projection.png)

@@ -6,6 +6,16 @@ tags: [interviewing, soft-skills, ksa, bei, star, bias, netradyne-values]
 timestamp: 2026-11-17T00:00:00Z
 ---
 
+## Contents
+
+- [1. The funnel approach to questioning](#1-the-funnel-approach-to-questioning)
+- [2. The KSA model](#2-the-ksa-model)
+- [3. BEI vs traditional questions](#3-bei-vs-traditional-questions)
+- [4. The STAR model](#4-the-star-model)
+- [5. Unconscious bias during interviews](#5-unconscious-bias-during-interviews)
+- [6. BEI sample questions (Netradyne values)](#6-bei-sample-questions-netradyne-values)
+- [Source](#source)
+
 ## 1. The funnel approach to questioning
 
 Structure each topic/question area as a funnel: start broad (open-ended), then narrow (closed), rather than jumping straight to yes/no questions.

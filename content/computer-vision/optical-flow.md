@@ -9,6 +9,12 @@ timestamp: 2026-08-16T00:00:00Z
 
 Part of [[first-principles|First Principles of Computer Vision]].
 
+## Contents
+
+- [Assumptions](#assumptions)
+- [Taylor series expansion](#taylor-series-expansion)
+- [Optical flow constraint](#optical-flow-constraint)
+
 ## Assumptions
 
 1. The brightness of a pixel at $t_0$ and $t_1$ is assumed to be the same, so $I(x+\delta x, y + \delta y, t + \delta t) = I(x, y, t)$.

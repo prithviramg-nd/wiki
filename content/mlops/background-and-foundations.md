@@ -7,6 +7,26 @@ tags: [mlops, llmops, production-ml, devops, drift, reproducibility, feedback-lo
 timestamp: 2026-11-29T00:00:00Z
 ---
 
+## Contents
+
+- [Introduction](#introduction)
+- [Why MLOps matters](#why-mlops-matters)
+- [MLOps vs. DevOps and traditional software](#mlops-vs-devops-and-traditional-software)
+  - [Experimental vs. deterministic development](#experimental-vs-deterministic-development)
+  - [Testing complexity](#testing-complexity)
+  - [Deployment and updates](#deployment-and-updates)
+  - [Production performance degradation](#production-performance-degradation)
+  - [Lifecycle complexity](#lifecycle-complexity)
+  - [Key differences at a glance](#key-differences-at-a-glance)
+- [System-level concerns in production ML](#system-level-concerns-in-production-ml)
+  - [Latency and throughput](#latency-and-throughput)
+  - [Data and concept drift](#data-and-concept-drift)
+  - [Feedback loops](#feedback-loops)
+  - [Reproducibility](#reproducibility)
+- [The machine learning system lifecycle](#the-machine-learning-system-lifecycle)
+- [Why this series leans theoretical](#why-this-series-leans-theoretical)
+- [Source](#source)
+
 ## Introduction
 
 Training a model and checking its inference output is the easy part. The real work — making it reliable, in front of real users, for months or years — starts after that.

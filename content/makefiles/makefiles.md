@@ -6,6 +6,34 @@ tags: [makefile, make, build-systems]
 timestamp: 2026-12-03T00:00:00Z
 ---
 
+## Contents
+
+- [Chapter 1 — Basics](#chapter-1--basics)
+  - [File name](#file-name)
+  - [The three building blocks](#the-three-building-blocks)
+  - [Tabs, not spaces](#tabs-not-spaces)
+  - [Recipes are just shell commands](#recipes-are-just-shell-commands)
+  - [Dry run: `make -n`](#dry-run-make--n)
+  - [`-n` vs `--trace` vs `-n --trace`](#-n-vs---trace-vs--n---trace)
+  - [Default target](#default-target)
+- [Chapter 2 — Dependency-based rebuilds (timestamps)](#chapter-2--dependency-based-rebuilds-timestamps)
+  - [Two kinds of targets](#two-kinds-of-targets)
+  - [The rule: target timestamp vs. dependency timestamp](#the-rule-target-timestamp-vs-dependency-timestamp)
+  - [Worked example](#worked-example)
+  - [A small multi-target build: compile, link, run, clean](#a-small-multi-target-build-compile-link-run-clean)
+  - [Gotcha: make only looks at the filename, not who created it](#gotcha-make-only-looks-at-the-filename-not-who-created-it)
+  - [Summary table](#summary-table)
+  - [Variables](#variables)
+  - [Fixed: per-file object rules](#fixed-per-file-object-rules)
+  - [Other ways to assign a variable (brief)](#other-ways-to-assign-a-variable-brief)
+  - [Pattern rules — and a `%` gotcha](#pattern-rules--and-a--gotcha)
+    - [`$<` vs `$^`](#-vs-)
+  - [Built-in (internal) functions](#built-in-internal-functions)
+  - [Fixing `clean` properly: `rm -f`](#fixing-clean-properly-rm--f)
+  - [Debugging: `$(info ...)`](#debugging-info-)
+  - [Running shell commands: `$(shell ...)`](#running-shell-commands-shell-)
+  - [A few more tricks and nuances](#a-few-more-tricks-and-nuances)
+
 ## Chapter 1 — Basics
 
 ### File name

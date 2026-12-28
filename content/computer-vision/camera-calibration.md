@@ -9,6 +9,15 @@ timestamp: 2026-08-16T00:00:00Z
 
 Part of [[first-principles|First Principles of Computer Vision]].
 
+## Contents
+
+- [Deriving the Projection Matrix](#deriving-the-projection-matrix)
+  - [Step 3](#step-3)
+  - [Step 4](#step-4)
+  - [Step 5](#step-5)
+- [Decompose Projection Matrix into Intrinsic and Extrinsic](#decompose-projection-matrix-into-intrinsic-and-extrinsic)
+- [Simple Stereo](#simple-stereo)
+
 ## Deriving the Projection Matrix
 
 ### Step 3

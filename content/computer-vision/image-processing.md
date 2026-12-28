@@ -9,6 +9,13 @@ timestamp: 2026-08-16T00:00:00Z
 
 Part of [[first-principles|First Principles of Computer Vision]].
 
+## Contents
+
+- [Bilateral Filter](#bilateral-filter)
+- [Fourier Transform](#fourier-transform)
+- [Convolution Algorithm](#convolution-algorithm)
+- [Image Filtering in Frequency Domain](#image-filtering-in-frequency-domain)
+
 ## Bilateral Filter
 
 ![](images/image-processing/bilateral-filter-1.png)

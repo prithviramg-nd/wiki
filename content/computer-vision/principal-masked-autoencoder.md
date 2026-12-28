@@ -7,6 +7,17 @@ tags: [computer-vision, self-supervised-learning, masked-autoencoders, represent
 timestamp: 2026-08-16T00:00:00Z
 ---
 
+## Contents
+
+- [Background: masking in pixel space](#background-masking-in-pixel-space)
+- [PCA, formally](#pca-formally)
+- [The PMAE idea, formally](#the-pmae-idea-formally)
+- [Choosing what's visible: PMAE_ocl vs PMAE_rd](#choosing-whats-visible-pmae_ocl-vs-pmae_rd)
+- [Why this helps](#why-this-helps)
+- [Results](#results)
+- [Relation to standard MAE](#relation-to-standard-mae)
+- [Source](#source)
+
 ## Background: masking in pixel space
 
 A standard Masked Autoencoder (MAE) splits an image into patches, hides a random subset (typically 75%), and trains an encoder-decoder to reconstruct the missing patches from the visible ones. Formally, given an observation $\mathbf{x} \in \mathbb{R}^D$ and complementary binary masks $\mathbf{m}, (1-\mathbf{m}) \in \{0,1\}^D$ that extract the visible and masked parts:

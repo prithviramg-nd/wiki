@@ -7,6 +7,15 @@ tags: [ai-agents, okf, llm-wiki, knowledge-management, rag, mcp]
 timestamp: 2026-08-22T00:00:00Z
 ---
 
+## Contents
+
+- [The context-assembly problem](#the-context-assembly-problem)
+- [What OKF is](#what-okf-is)
+- [OKF vs MCP vs RAG](#okf-vs-mcp-vs-rag)
+- [LLM-wiki as running memory: Gbrain](#llm-wiki-as-running-memory-gbrain)
+- [Why this is relevant here](#why-this-is-relevant-here)
+- [Source](#source)
+
 ## The context-assembly problem
 
 The failure mode OKF targets: ask an agent to "summarize last month's order data" and it can't, not because the model is weak, but because it doesn't know which tables hold the data, what the columns mean, or how the tables join. That knowledge — table schemas, metric definitions, incident runbooks, JOIN paths — already exists, just scattered across metadata catalogs, wikis, code comments, and the heads of whoever's been there longest. Every new agent re-derives it from scratch.
