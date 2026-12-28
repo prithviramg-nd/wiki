@@ -1,0 +1,17 @@
+name: Trigger Fork Sync
+
+on:
+  push:
+    branches:
+      - main 
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify prithviramg/wiki fork to sync
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.FORK_SYNC_TOKEN }}
+          repository: prithviramg-nd/wiki
+          event-type: sync-fork
