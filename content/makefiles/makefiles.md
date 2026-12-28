@@ -1,9 +1,9 @@
 ---
 type: Concept
 title: Makefiles
-description: Notes on GNU Make, chapter by chapter — syntax, targets/recipes/dependencies, and timestamp-based rebuilds.
+description: Notes on GNU Make, chapter by chapter — syntax, targets/recipes/dependencies, timestamp-based rebuilds, and a multi-directory sample project.
 tags: [makefile, make, build-systems]
-timestamp: 2026-12-03T00:00:00Z
+timestamp: 2026-12-28T00:00:00Z
 ---
 
 ## Contents
@@ -33,6 +33,17 @@ timestamp: 2026-12-03T00:00:00Z
   - [Debugging: `$(info ...)`](#debugging-info-)
   - [Running shell commands: `$(shell ...)`](#running-shell-commands-shell-)
   - [A few more tricks and nuances](#a-few-more-tricks-and-nuances)
+- [Chapter 3 — Sample project](#chapter-3--sample-project)
+  - [Organising the source code](#organising-the-source-code)
+    - [Directory layout](#directory-layout)
+    - [`main.c`](#mainc)
+    - [`msg.c`](#msgc)
+    - [`magic.h`](#magich)
+    - [Convention: the `all` target](#convention-the-all-target)
+    - [Gotcha: nested directories break `%.o: %.c` without `-o $@`](#gotcha-nested-directories-break-o-c-without--o-)
+    - [Confirming the fix, and `run` retired in favor of `all`](#confirming-the-fix-and-run-retired-in-favor-of-all)
+  - [Discovering the header paths](#discovering-the-header-paths)
+  - [A target doesn't need a recipe](#a-target-doesnt-need-a-recipe)
 
 ## Chapter 1 — Basics
 
@@ -538,3 +549,284 @@ Odds and ends that round out everything above:
 - **Environment variables are already make variables.** `$(HOME)`, `$(PATH)`, etc. work without declaring them — make imports the shell environment automatically.
 
 - **`include other.mk`** — splits a Makefile across multiple files, pulling another file's contents in as if it were written inline.
+
+## Chapter 3 — Sample project
+
+A larger, more realistic build applying everything from Chapters 1–2 — this time with source files spread across subdirectories instead of sitting flat next to the Makefile, so the earlier `SRC`/`OBJ_FILES`/pattern-rule approach has to adapt to real paths like `src/msg/msg.c`.
+
+### Organising the source code
+
+#### Directory layout
+
+```mermaid
+graph TD
+    root["root/"] --> include["include/"]
+    root --> src["src/"]
+    root --> Makefile["Makefile"]
+    include --> magic["magic/"]
+    magic --> magich["magic.h"]
+    src --> msg["msg/"]
+    src --> mainc["main.c"]
+    msg --> msgc["msg.c"]
+```
+
+- `include/magic/magic.h` — a header, kept outside `src/` the way a project typically separates its public interface from its implementation.
+- `src/main.c` — the entry point.
+- `src/msg/msg.c` — a source file one level deeper than `main.c`, to exercise the Makefile's auto-discovery across nested directories.
+
+#### `main.c`
+
+```c
+#include <stdio.h>
+
+extern const char msg[];
+
+int main() {
+    printf("%s", msg);
+    return 0;
+}
+```
+
+`extern const char msg[];` declares that `msg` is defined *somewhere else* (in `msg.c`) — `main.c` only needs to know it exists and its type to compile; the linker resolves the actual address when it stitches `main.o` and `msg.o` together, the same cross-file link relationship as the `main.c`/`msg.c` pair from Chapter 2, just relocated into `src/` and `src/msg/`.
+
+#### `msg.c`
+
+```c
+const char msg[] = "Hello, world\n";
+```
+
+The actual definition `extern` in `main.c` was pointing at — this is what gives `msg` its storage and value. Linking `main.o` against `msg.o` resolves the reference and the program prints `Hello, world`.
+
+#### `magic.h`
+
+```c
+#define MAGIC_NUMBER 42
+```
+
+A header living in `include/magic/`, outside `src/` — a constant meant to be `#include`d by any `.c` file that needs it. Unlike `msg`, this doesn't need linking: `#define` is handled entirely by the preprocessor, substituting `MAGIC_NUMBER` with `42` as plain text before compilation even starts. Because this header sits in its own `include/` directory rather than next to the `.c` files, the compiler needs to be told where to look for it — the Makefile will need an include path (`gcc -I include ...`) once some `.c` file actually `#include`s `magic/magic.h`.
+
+#### Convention: the `all` target
+
+Real-world Makefiles conventionally name their "build the executable" target `all`, and place it as the **first** target in the file so it's the default (recall from Chapter 1: make runs whichever target appears first when none is named on the command line):
+
+```makefile
+all: main
+
+main: $(OBJ_FILES)
+	gcc $^ -o $@
+```
+
+`all` is usually phony (declared via `.PHONY: all`) and often depends on more than one thing in a bigger project — multiple executables, docs, etc. — so `make` with no arguments builds "everything" by convention, rather than relying on whichever real target happened to be written first.
+
+#### Gotcha: nested directories break `%.o: %.c` without `-o $@`
+
+With sources spread across `src/` and `src/msg/`, `$(shell find -iname "*.c")` now discovers `./src/main.c` and `./src/msg/msg.c`, so `OBJ_FILES` becomes `./src/main.o ./src/msg/msg.o` — paths with a directory component, not bare filenames like in the earlier flat-layout chapters. The pattern rule that worked fine before:
+
+```makefile
+%.o: %.c
+	gcc -c $^
+```
+
+now silently builds the *wrong* file. `make all` runs, `.o` files really do get created — but the linker then fails:
+
+```
+$ make
+gcc -c src/msg/msg.c
+gcc -c src/main.c
+gcc src/msg/msg.o src/main.o -o main
+/usr/bin/ld: cannot find src/msg/msg.o: No such file or directory
+/usr/bin/ld: cannot find src/main.o: No such file or directory
+collect2: error: ld returned 1 exit status
+make: *** [Makefile:10: main] Error 1
+```
+
+`tree` after the failed build shows why: `main.o` and `msg.o` landed in the **project root**, not in `src/` or `src/msg/` where the link step expects them:
+
+```
+.
+├── include/magic/magic.h
+├── main.o          ← should be src/main.o
+├── Makefile
+├── msg.o           ← should be src/msg/msg.o
+├── README.md
+└── src/
+    ├── main.c
+    └── msg/msg.c
+```
+
+The cause: `gcc -c src/msg/msg.c` with no explicit `-o` doesn't write `msg.o` next to the source file — it strips the directory part of the input name and writes the object file into the **current working directory** using just the basename. That's invisible in a flat layout (where "current directory" and "the file's directory" are the same thing), which is exactly why this bug only shows up once sources move into subdirectories.
+
+The fix is to force the output path explicitly with `$@` (the pattern rule's matched target), so the `.o` file always lands exactly where `OBJ_FILES`/the link step expects it:
+
+```makefile
+%.o: %.c
+	gcc -c $^ -o $@
+```
+
+`$@` here expands to the specific target make is building for that invocation (`src/main.o`, `src/msg/msg.o`, ...), so each object file is written to the same path its corresponding `.c` file lives under.
+
+#### Confirming the fix, and `run` retired in favor of `all`
+
+With the project now driven by `all` (Chapter 3's convention target) instead of a separate `run`, trying the old habit fails outright:
+
+```
+$ make run
+make: *** No rule to make target 'run'. Stop.
+```
+
+`all` has taken over both jobs — build *and* execute — so there's no longer a standalone `run` target to call. A dry run against the default target (`make -n`, no target given) confirms the `-o $@` fix is working: every `.o` file now lands exactly where the link step expects it, with its subdirectory intact:
+
+```
+$ make -n
+./src/msg/msg.c ./src/main.c  ./src/msg/msg.o ./src/main.o
+gcc -c src/msg/msg.c -o src/msg/msg.o
+gcc -c src/main.c -o src/main.o
+gcc src/msg/msg.o src/main.o -o main
+./main
+```
+
+Compare this to the broken version earlier in this chapter — there, the recipe lines never mentioned a destination path at all (`gcc -c src/msg/msg.c`), which is exactly what let the object files drift into the wrong directory. After the fix, running `rm *.o` from the project root cleans up only the stray, wrongly-placed object files left over from before the fix — the real ones live under `src/` and `src/msg/` now, untouched by that command.
+
+(`run` makes a comeback later in this chapter, split back out from `all` — see "[A target doesn't need a recipe](#a-target-doesnt-need-a-recipe)".)
+
+### Discovering the header paths
+
+`main.c` now actually uses `magic.h`:
+
+```c
+#include "magic.h"
+#include <stdio.h>
+```
+
+Building fails:
+
+```
+$ make
+./src/msg/msg.c ./src/main.c  ./src/msg/msg.o ./src/main.o
+gcc -c src/msg/msg.c -o src/msg/msg.o
+gcc -c src/main.c -o src/main.o
+src/main.c:1:10: fatal error: magic.h: No such file or directory
+    1 | #include "magic.h"
+      |          ^~~~~~~~~
+compilation terminated.
+make: *** [Makefile:13: src/main.o] Error 1
+```
+
+The quoted form `#include "magic.h"` tells the preprocessor to look first in the directory of the file doing the including (`src/`), then fall back to the compiler's normal search paths — neither of which is `include/magic/`, where `magic.h` actually lives. Nothing in the Makefile currently tells `gcc` about that directory, so the lookup fails. (Had this been `#include <magic.h>` instead, the angle-bracket form skips the including-file's own directory entirely and goes straight to the system/compiler search paths — it would fail here too, for the same underlying reason: `include/magic/` isn't on gcc's search path by default.) Fixing this needs an explicit `-I` flag telling `gcc` where to look.
+
+Fixed, with `main.c` switched to `#include <magic.h>` and `-I./include/magic` added to the compile recipe:
+
+```makefile
+%.o: %.c
+	gcc -I./include/magic -c $^ -o $@
+```
+
+```
+$ make
+gcc -I./include/magic  -c src/msg/msg.c -o src/msg/msg.o
+gcc -I./include/magic  -c src/main.c -o src/main.o
+gcc src/msg/msg.o src/main.o -o main
+./main
+Hello, world!
+The magic number is: 42
+```
+
+`-I./include/magic` adds that directory to gcc's header search path, so `#include <magic.h>` resolves regardless of which `.c` file (or which subdirectory it lives in) does the including — unlike the quoted form, this doesn't depend on the including file's own location at all. `make clean` still works unchanged, since it only ever dealt with `.o`/executable paths, never header search paths.
+
+A second header directory, `include/magic2/magic2.h`, shows why hardcoding a single `-I` flag into the recipe doesn't scale — each new header directory would mean editing the recipe line again. Instead, collect every `-I` flag into one variable and reference that variable from the recipe:
+
+```makefile
+INCLUDE = -I./include/magic -I./include/magic2
+
+%.o: %.c
+	gcc $(INCLUDE) -c $^ -o $@
+```
+
+```
+$ make
+gcc -I./include/magic -I./include/magic2 -c src/msg/msg.c -o src/msg/msg.o
+gcc -I./include/magic -I./include/magic2 -c src/main.c -o src/main.o
+gcc src/msg/msg.o src/main.o -o main
+./main
+Hello, world!
+The magic number is: 42
+The magic 2 number is: 84
+```
+
+Adding a third include directory later is then a one-line change to `INCLUDE`, not a hunt through every recipe that compiles a `.c` file — the same pattern as `OBJ_FILES` earlier: push the growing, repetitive part into a variable, keep the recipe itself stable.
+
+Even that one-line change is still manual, though — same drift risk as hand-listing `SRC` back in Chapter 2. The fix is the same too: derive `INCLUDE` with `$(shell ...)` instead of writing it out by hand.
+
+```
+$ find -iname "*.h" -exec dirname {} \; | sed 's/^./-I./g' | xargs
+-I./include/magic -I./include/magic2
+```
+
+Piece by piece:
+
+- **`find -iname "*.h" -exec dirname {} \;`** — find every header file in the tree (case-insensitive `*.h`), then for each match (`{}`) run `dirname` on it via `-exec ... \;`. `dirname` strips the filename and prints just the containing directory, so `./include/magic/magic.h` becomes `./include/magic`.
+- **`sed 's/^./-I./g'`** — `sed` (**s**tream **ed**itor) processes text line by line, applying an edit command to each line as it streams through. `s/pattern/replacement/` is sed's substitute command: find `pattern`, swap it for `replacement`. Here the pattern is `^.` — "the first character of the line" (`^` anchors to the start, `.` matches exactly one character) — which, for a relative path like `./include/magic`, is the leading `.`. Replacing that single character with `-I.` reconstructs the `.` as part of the replacement while adding `-I` in front of it, turning `./include/magic` into `-I./include/magic`. (The `g` — "global", replace every match on the line — is a no-op here, since the `^` anchor only ever matches once per line; it's included out of habit more than necessity.)
+- **`xargs`** — reads the (newline-separated) lines coming from `sed` and re-emits them as a single space-separated line of arguments, collapsing the multi-line output from `find`/`dirname`/`sed` into the flat word-list shape `$(shell ...)` expects — same job `$(shell find -iname "*.c")` already relies on implicitly for `SRC`.
+
+Wired into the Makefile:
+
+```makefile
+INCLUDE = $(shell find -iname "*.h" -exec dirname {} \; | sed 's/^./-I./g' | xargs)
+```
+
+```
+$ make
+./src/msg/msg.c ./src/main.c  ./src/msg/msg.o ./src/main.o -I./include/magic -I./include/magic2
+gcc -I./include/magic -I./include/magic2 -c src/msg/msg.c -o src/msg/msg.o
+gcc -I./include/magic -I./include/magic2 -c src/main.c -o src/main.o
+gcc src/msg/msg.o src/main.o -o main
+./main
+Hello, world!
+The magic number is: 42
+The magic 2 number is: 84
+```
+
+Now a third header directory needs **zero** Makefile edits — `INCLUDE` re-derives itself from whatever directories actually contain a `.h` file, the same auto-discovery payoff `SRC` already gave for `.c` files back in Chapter 2.
+
+### A target doesn't need a recipe
+
+The Makefile reshuffles once more — `run` comes back, but `all` stays as the default/aggregator target, now with no recipe of its own at all:
+
+```makefile
+all: main
+
+run: all
+	./main
+
+main: $(OBJ_FILES)
+	gcc $^ -o $@
+
+%.o: %.c
+	gcc $(INCLUDE) -c $^ -o $@
+
+clean:
+	rm -f main $(OBJ_FILES)
+```
+
+`all: main` has **no recipe lines underneath it** — just a dependency. That's valid: a target isn't required to have a recipe at all. When make processes `all`, it ensures `main` is up to date (rebuilding it if needed) and then simply has nothing left to do for `all` itself — a target can exist purely to group other targets/files together, with the real work living entirely in its dependencies. `run` is the one that actually executes the program, by depending on `all` (so a build happens first) and then running `./main`.
+
+A related idiom, not used here but common in real Makefiles: some people prefer to make an empty recipe *explicit* rather than just omitting it, writing a no-op line like:
+
+```makefile
+all: main
+	@:
+```
+
+`@` suppresses echoing the command (as introduced earlier), and `:` is the shell's built-in no-op ("do nothing, succeed"). `@:` as a recipe signals "this target intentionally has no work of its own" more clearly than a blank line does — useful mainly as documentation for the next reader, since behaviorally it's the same as no recipe at all.
+
+The same `@` applies to any recipe line, not just placeholder ones — `run` and `clean` are good candidates in this project:
+
+```makefile
+run: all
+	@./main
+
+clean:
+	@rm -f main $(OBJ_FILES)
+```
+
+Without `@`, `make clean` prints the `rm -f ...` line itself before running it — noise for a command whose whole point is "quietly delete some files." With `@rm -f ...`, only the command's own output shows (normally nothing, since `-f` suppresses `rm`'s complaints too) — same idea applied to `./main`: `@./main` shows the program's actual output without first echoing `./main` as a line of its own.
