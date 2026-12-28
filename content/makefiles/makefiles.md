@@ -44,6 +44,7 @@ timestamp: 2026-12-28T00:00:00Z
     - [Confirming the fix, and `run` retired in favor of `all`](#confirming-the-fix-and-run-retired-in-favor-of-all)
   - [Discovering the header paths](#discovering-the-header-paths)
   - [A target doesn't need a recipe](#a-target-doesnt-need-a-recipe)
+- [Chapter 4 — placeholder](#chapter-4--placeholder)
 
 ## Chapter 1 — Basics
 
@@ -830,3 +831,7 @@ clean:
 ```
 
 Without `@`, `make clean` prints the `rm -f ...` line itself before running it — noise for a command whose whole point is "quietly delete some files." With `@rm -f ...`, only the command's own output shows (normally nothing, since `-f` suppresses `rm`'s complaints too) — same idea applied to `./main`: `@./main` shows the program's actual output without first echoing `./main` as a line of its own.
+
+## Chapter 4 — placeholder
+
+Dummy placeholder chapter, added solely to test the repo's fork-sync GitHub Action after a push to `main`. Real content to follow.

@@ -13,5 +13,5 @@ jobs:
         uses: peter-evans/repository-dispatch@v3
         with:
           token: ${{ secrets.FORK_SYNC_TOKEN }}
-          repository: prithviramg-nd/wiki
+          repository: prithviramg/wiki
           event-type: sync-fork
