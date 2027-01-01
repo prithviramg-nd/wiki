@@ -1,9 +1,9 @@
 ---
 type: Concept
 title: Makefiles
-description: Notes on GNU Make, chapter by chapter — syntax, targets/recipes/dependencies, timestamp-based rebuilds, and a multi-directory sample project.
+description: Notes on GNU Make, chapter by chapter — syntax, targets/recipes/dependencies, timestamp-based rebuilds, a multi-directory sample project, and modularizing a Makefile with include.
 tags: [makefile, make, build-systems]
-timestamp: 2026-12-28T00:00:00Z
+timestamp: 2027-01-01T00:00:00Z
 ---
 
 ## Contents
@@ -45,6 +45,11 @@ timestamp: 2026-12-28T00:00:00Z
   - [Discovering the header paths](#discovering-the-header-paths)
   - [A target doesn't need a recipe](#a-target-doesnt-need-a-recipe)
 - [Chapter 4 — Modularizing the Makefile](#chapter-4--modularizing-the-makefile)
+  - [A makefile doesn't have to be named `Makefile`](#a-makefile-doesnt-have-to-be-named-makefile)
+  - [Including a file from a subdirectory](#including-a-file-from-a-subdirectory)
+  - [Variables inside an included file behave exactly as if written inline](#variables-inside-an-included-file-behave-exactly-as-if-written-inline)
+  - [A real-world use for `=` vs `?=`: naming the compiler](#a-real-world-use-for--vs--naming-the-compiler)
+  - [Multi-line variables (macros) with `define` ... `endef`](#multi-line-variables-macros-with-define--endef)
 
 ## Chapter 1 — Basics
 
@@ -835,3 +840,115 @@ Without `@`, `make clean` prints the `rm -f ...` line itself before running it �
 ## Chapter 4 — Modularizing the Makefile
 
 Every chapter so far has lived in a single `Makefile` — fine for a small project, but as a build grows (more variables, more rules, settings that differ per environment) a single flat file gets harder to navigate and harder to reuse across projects. This chapter looks at splitting a Makefile into multiple files and pulling them back together with `include` (introduced briefly back in Chapter 2's closing grab-bag), so related pieces — variables, rules, tool-specific settings — can live in their own files instead of one growing block.
+
+### A makefile doesn't have to be named `Makefile`
+
+Chapter 1 established that `make` looks for a file literally named `Makefile` by default. But the file can be named anything — you just have to tell `make` which file to use, with `-f`:
+
+```
+$ make -f prithvi.txt
+```
+
+This works with any filename, including one with no special meaning to `make` at all (`prithvi.txt` here). In practice, though, people conventionally give a non-default makefile the extension `.mk` (e.g. `prithvi.mk`) — a signal to anyone reading the file tree that "this is a makefile," the same way `.py` or `.sh` signals a file's purpose, even though `make` itself doesn't care what the extension is.
+
+### Including a file from a subdirectory
+
+`include` (from Chapter 2) isn't limited to files sitting next to the main Makefile — it can pull in a `.mk` file from a subdirectory too, by giving its relative path:
+
+```makefile
+include somedir/includeme.mk
+```
+
+Everything in `includeme.mk` — variables, rules, anything else a Makefile can contain — is pulled in as if it had been written inline at that point in the main Makefile. This is the mechanism this chapter builds on: pieces of the build (variables, rules, per-tool settings) can each live in their own `.mk` file, organized into subdirectories, and get stitched together with a handful of `include` lines in the main Makefile.
+
+### Variables inside an included file behave exactly as if written inline
+
+Since `include` is just textual inclusion, a variable defined inside an included `.mk` file is subject to the same rules as any other variable — Chapter 2's `=`/`?=`/command-line-override behavior all still apply, exactly as if that line had been written directly in the main Makefile. `includeme.mk`:
+
+```makefile
+PIYUSH =
+
+$(info value of PIYUSH = $(PIYUSH))
+```
+
+```
+$ make PIYUSH=1
+value of PIYUSH = 1
+make: 'all' is up to date.
+```
+
+Even though `PIYUSH` is assigned (empty, via plain `=`) inside the included file rather than the main Makefile, the command-line override `make PIYUSH=1` still wins — command-line assignments take priority over a plain `=` wherever that `=` happens to live.
+
+Switching the included file to use `?=` instead confirms the other half of that behavior — conditional assignment, applying only when the variable isn't already set from the command line:
+
+```makefile
+PIYUSH ?= 1
+
+$(info value of PIYUSH = $(PIYUSH))
+```
+
+```
+$ make PIYUSH=2
+value of PIYUSH = 2
+make: 'all' is up to date.
+$ make
+value of PIYUSH = 1
+make: 'all' is up to date.
+```
+
+With `PIYUSH=2` passed on the command line, that value wins and `?= 1` never takes effect. Run plain `make` with nothing passed in, and `?= 1` supplies the default. Same `?=` semantics from Chapter 2, unaffected by the variable having moved into a separate included file.
+
+### A real-world use for `=` vs `?=`: naming the compiler
+
+`gcc` has been hardcoded directly into every recipe so far. A more realistic Makefile pulls it out into a variable instead:
+
+```makefile
+CC ?= gcc
+CFLAGS ?= -Wall
+
+main: $(OBJ_FILES)
+	$(CC) $^ -o $@
+
+%.o: %.c
+	$(CC) $(INCLUDE) $(CFLAGS) -c $^ -o $@
+```
+
+Both forms get overridden the same way from the command line (`make CC=clang`, `make CFLAGS="-O2 -g"` wins regardless of `=` or `?=` in the file) — that part of command-line precedence doesn't depend on which operator was used. The real reason to reach for `?=` here specifically is the **environment**: `CC` is a conventional variable name that's commonly already set as an environment variable (recall from Chapter 2 that make auto-imports the shell environment as make variables) — maybe the user's shell, CI config, or a cross-compilation setup already exports `CC=aarch64-linux-gnu-gcc`. `CC ?= gcc` respects whatever's already there and only falls back to `gcc` if nothing set it; `CC = gcc` would silently clobber that existing value with `gcc` every time, which is rarely what you want for a variable like `CC` or `CFLAGS` that's meant to be configurable from outside the Makefile.
+
+### Multi-line variables (macros) with `define` ... `endef`
+
+A plain variable (`VAR = value`) holds a single line of text. `define ... endef` defines a variable whose value spans **multiple lines** — effectively a reusable chunk of recipe, given a name:
+
+```makefile
+define some_macro
+	echo "Hello World"
+	echo "Hello World! Again!" $@
+endef
+```
+
+Referenced the same way as any other variable, `$(some_macro)`, but used inside a recipe:
+
+```makefile
+main: $(OBJ_FILES)
+	$(GCC) $^ -o $@
+	$(some_macro)
+
+%.o: %.c
+	$(GCC) $(INCLUDE) -c $^ -o $@
+	$(some_macro)
+```
+
+```
+$ make -n
+gcc -I./include/magic -I./include/magic2 -c src/msg/msg.c -o src/msg/msg.o
+echo "Hello World"
+echo "Hello World! Again!" src/msg/msg.o
+gcc -I./include/magic -I./include/magic2 -c src/main.c -o src/main.o
+echo "Hello World"
+echo "Hello World! Again!" src/main.o
+gcc src/msg/msg.o src/main.o -o main
+echo "Hello World"
+echo "Hello World! Again!" main
+```
+
+Each line inside `some_macro` becomes its own recipe line wherever `$(some_macro)` is used — the two `echo`s get spliced in after every rule that references it. Notice `$@` inside the macro body still resolves correctly each time: `src/msg/msg.o` and `src/main.o` in the pattern rule's two invocations, then `main` in the `main` rule — `$@` isn't fixed when the macro is defined, it's resolved fresh against whichever rule's recipe is actually running `$(some_macro)` at the time. That's what makes a `define` block genuinely reusable across multiple rules, rather than a fixed, one-off string: the same macro, dropped into different recipes, automatically picks up each recipe's own target, dependencies, etc. through the usual automatic variables.
